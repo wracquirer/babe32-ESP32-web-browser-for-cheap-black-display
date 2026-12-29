@@ -21,3 +21,9 @@ jobs:
         run: python -m pip install --upgrade platformio
       - name: Build Acquirer firmware
         run: pio run -e acquirer_st7789_xpt2046
+      - name: Upload firmware binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: Acquirer-MiniBrowser-firmware
+          path: .pio/build/acquirer_st7789_xpt2046/firmware.bin
+          if-no-files-found: error
