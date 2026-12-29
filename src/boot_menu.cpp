@@ -19,8 +19,6 @@
 #include <string.h>
 #include <freertos/task.h>
 #include <esp_sleep.h>
-#include <driver/gpio.h>
-#include <driver/rtc_io.h>
 
 extern bool lvgl_lock(uint32_t ms);
 extern void lvgl_unlock();
@@ -36,7 +34,6 @@ static lv_obj_t         *s_wiki_ta    = nullptr;
 static lv_obj_t         *s_inv_btn   = nullptr;
 static lv_obj_t         *s_wifi_btn  = nullptr;
 static lv_obj_t         *s_off_btn   = nullptr;
-static lv_obj_t         *s_vbat_lbl  = nullptr;
 
 struct MenuItem { const char *label; const char *url; };
 static const MenuItem s_menu[] = {
@@ -64,7 +61,6 @@ void boot_menu_hide_buttons() {
     if (s_inv_btn)  { lv_obj_del(s_inv_btn);  s_inv_btn  = nullptr; }
     if (s_wifi_btn) { lv_obj_del(s_wifi_btn); s_wifi_btn = nullptr; }
     if (s_off_btn)  { lv_obj_del(s_off_btn);  s_off_btn  = nullptr; }
-    if (s_vbat_lbl) { lv_obj_del(s_vbat_lbl); s_vbat_lbl = nullptr; }
 }
 
 static void menu_item_cb(lv_event_t *e) {
@@ -188,45 +184,64 @@ void show_boot_menu() {
     // Force layout so lv_obj_get_height reflects the height just set above
     lv_obj_update_layout(s_content);
 
-    // Image — bottom-left
-    lv_obj_t *pig = lv_img_create(s_content);
-    lv_img_set_src(pig, &babe32_img);
-    lv_obj_clear_flag(pig, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_add_flag(pig, LV_OBJ_FLAG_FLOATING);
-    lv_obj_set_pos(pig, -lv_obj_get_style_pad_left(s_content, 0),
-                        lv_obj_get_height(s_content) - 290
-                        - lv_obj_get_style_pad_top(s_content, 0));
+    // The original 480x320 board used a 159x290 illustration at the left.
+    // On the Acquirer 320x240 panel, use the full width for the menu instead.
+    int col_x;
+    int col_w;
+    int y_pos;
+    if (LV_HOR_RES >= 400) {
+        lv_obj_t *pig = lv_img_create(s_content);
+        lv_img_set_src(pig, &babe32_img);
+        lv_obj_clear_flag(pig, LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_add_flag(pig, LV_OBJ_FLAG_FLOATING);
+        lv_obj_set_pos(pig, 0, lv_obj_get_height(s_content) - 290);
 
-    // Right column for title + menu
-    int col_x = 165;
-    int col_w = LV_HOR_RES - col_x;
+        col_x = 165;
+        col_w = LV_HOR_RES - col_x;
+        y_pos = 80;
 
-    // Title
-    lv_obj_t *title = lv_label_create(s_content);
-    lv_label_set_text(title, "Barely Adequate Browser ESP32");
-    lv_obj_set_width(title, col_w);
-    lv_obj_set_style_text_color(title,
-        lv_color_hex(inv ? 0x008800 : 0x00C853), 0);
-    lv_obj_set_style_text_font(title, &lv_font_montserrat_24, 0);
-    lv_obj_set_style_text_align(title, LV_TEXT_ALIGN_RIGHT, 0);
-    lv_obj_set_style_pad_bottom(title, 12, 0);
-    lv_obj_add_flag(title, LV_OBJ_FLAG_FLOATING);
-    lv_obj_set_width(title, LV_HOR_RES);
-    lv_obj_set_pos(title, -3, 9);
+        lv_obj_t *title = lv_label_create(s_content);
+        lv_label_set_text(title, "Barely Adequate Browser ESP32");
+        lv_obj_set_width(title, LV_HOR_RES);
+        lv_obj_set_style_text_color(title, lv_color_hex(inv ? 0x008800 : 0x00C853), 0);
+        lv_obj_set_style_text_font(title, &lv_font_montserrat_24, 0);
+        lv_obj_set_style_text_align(title, LV_TEXT_ALIGN_RIGHT, 0);
+        lv_obj_add_flag(title, LV_OBJ_FLAG_FLOATING);
+        lv_obj_set_pos(title, -3, 9);
 
-    // Subtitle
-    lv_obj_t *sub = lv_label_create(s_content);
-    lv_label_set_text(sub, "Browse like it's 1999");
-    lv_obj_add_flag(sub, LV_OBJ_FLAG_FLOATING);
-    lv_obj_set_width(sub, LV_HOR_RES);
-    lv_obj_set_style_text_color(sub,
-        lv_color_hex(inv ? 0x008800 : 0x00C853), 0);
-    lv_obj_set_style_text_font(sub, &lv_font_montserrat_16, 0);
-    lv_obj_set_style_text_align(sub, LV_TEXT_ALIGN_RIGHT, 0);
-    lv_obj_set_pos(sub, -3, 42);
+        lv_obj_t *sub = lv_label_create(s_content);
+        lv_label_set_text(sub, "Browse like it's 1999");
+        lv_obj_add_flag(sub, LV_OBJ_FLAG_FLOATING);
+        lv_obj_set_width(sub, LV_HOR_RES);
+        lv_obj_set_style_text_color(sub, lv_color_hex(inv ? 0x008800 : 0x00C853), 0);
+        lv_obj_set_style_text_font(sub, &lv_font_montserrat_16, 0);
+        lv_obj_set_style_text_align(sub, LV_TEXT_ALIGN_RIGHT, 0);
+        lv_obj_set_pos(sub, -3, 42);
+    } else {
+        col_x = 4;
+        col_w = LV_HOR_RES - 8;
+        y_pos = 54;
+
+        lv_obj_t *title = lv_label_create(s_content);
+        lv_label_set_text(title, "Babe32 Mini Browser");
+        lv_obj_set_width(title, LV_HOR_RES - 8);
+        lv_obj_set_style_text_color(title, lv_color_hex(inv ? 0x008800 : 0x00C853), 0);
+        lv_obj_set_style_text_font(title, &lv_font_montserrat_18, 0);
+        lv_obj_set_style_text_align(title, LV_TEXT_ALIGN_CENTER, 0);
+        lv_obj_add_flag(title, LV_OBJ_FLAG_FLOATING);
+        lv_obj_set_pos(title, 4, 4);
+
+        lv_obj_t *sub = lv_label_create(s_content);
+        lv_label_set_text(sub, "Browse like it's 1999");
+        lv_obj_add_flag(sub, LV_OBJ_FLAG_FLOATING);
+        lv_obj_set_width(sub, LV_HOR_RES - 8);
+        lv_obj_set_style_text_color(sub, lv_color_hex(inv ? 0x008800 : 0x00C853), 0);
+        lv_obj_set_style_text_font(sub, &lv_font_montserrat_14, 0);
+        lv_obj_set_style_text_align(sub, LV_TEXT_ALIGN_CENTER, 0);
+        lv_obj_set_pos(sub, 4, 27);
+    }
 
     // Menu items
-    int y_pos = 80;
     for (int i = 0; i < s_menu_count; i++) {
         lv_obj_t *item = lv_label_create(s_content);
         lv_label_set_text(item, s_menu[i].label);
@@ -240,7 +255,7 @@ void show_boot_menu() {
         lv_obj_set_pos(item, col_x, y_pos);
         lv_obj_add_event_cb(item, menu_item_cb, LV_EVENT_CLICKED,
                             (void *)(intptr_t)i);
-        y_pos += 30;
+        y_pos += (LV_HOR_RES >= 400) ? 30 : 25;
     }
 
     // Bottom button row: Light/Dark | WiFi | Off
@@ -305,27 +320,6 @@ void show_boot_menu() {
         esp_sleep_enable_ext0_wakeup(GPIO_NUM_0, 0);  // wake: BOOT button low
         esp_deep_sleep_start();
     }, LV_EVENT_CLICKED, nullptr);
-
-    // Battery voltage display — left of Light button (GPIO5 = Vbat/2)
-    if (s_vbat_lbl) { lv_obj_del(s_vbat_lbl); s_vbat_lbl = nullptr; }
-    s_vbat_lbl = lv_label_create(lv_scr_act());
-    {
-        // GPIO6 is an RTCIO — disable both digital and RTC pull-ups
-        gpio_set_pull_mode(GPIO_NUM_6, GPIO_FLOATING);
-        rtc_gpio_pullup_dis(GPIO_NUM_6);
-        rtc_gpio_pulldown_dis(GPIO_NUM_6);
-        uint32_t acc = 0;
-        for (int i = 0; i < 8; i++) acc += analogReadMilliVolts(6);
-        uint32_t mv = (acc / 8) * 2;
-        char vbat_buf[20];
-        snprintf(vbat_buf, sizeof(vbat_buf), "Vbat\n%.2fV", mv / 1000.0f);
-        lv_label_set_text(s_vbat_lbl, vbat_buf);
-    }
-    lv_obj_set_style_text_color(s_vbat_lbl, lv_color_hex(inv ? 0x333333 : 0xCCCCCC), 0);
-    lv_obj_set_style_text_font(s_vbat_lbl, &lv_font_montserrat_14, 0);
-    lv_obj_set_style_text_align(s_vbat_lbl, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_pos(s_vbat_lbl, col_x, btn_y);
-    lv_obj_set_width(s_vbat_lbl, btn_x - col_x - 4);
 
     header_set_url("");
     lvgl_unlock();
