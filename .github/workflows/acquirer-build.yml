@@ -1,0 +1,23 @@
+name: Acquirer ST7789 build
+
+on:
+  push:
+    branches:
+      - acquirer-st7789-xpt2046-port
+  pull_request:
+    branches:
+      - master
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install PlatformIO
+        run: python -m pip install --upgrade platformio
+      - name: Build Acquirer firmware
+        run: pio run -e acquirer_st7789_xpt2046
