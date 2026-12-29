@@ -11,7 +11,18 @@
  * 120626 Chrome cipher suite order on direct TLS to reduce JA3 bot detection
  */
 #include "fetcher.h"
+// Private proxy credentials are optional and intentionally excluded from Git.
+// If src/secrets.h is absent, direct HTTPS fetching still works; PHP proxy fallback
+// is disabled until the user supplies their own credentials locally.
+#if __has_include("secrets.h")
 #include "secrets.h"
+#define BABE32_HAS_PROXY_SECRETS 1
+#else
+#define BABE32_HAS_PROXY_SECRETS 0
+#define SECRET_PHP_HOST ""
+#define SECRET_PHP_PATH ""
+#define SECRET_PHP_TOKEN ""
+#endif
 #include "url_utils.h"
 #include "dbglog.h"
 #include <Arduino.h>
@@ -145,6 +156,10 @@ static void close_client() {
 // Connect s_client to PHP proxy (closes Brightdata connection if open).
 // Connects by hostname so TLS SNI is sent correctly (required by shared hosting).
 static bool ensure_php_connected() {
+#if !BABE32_HAS_PROXY_SECRETS
+    dbg("PHP proxy disabled: src/secrets.h not found");
+    return false;
+#endif
     if (s_client && s_conn_type == CONN_PHP && s_client->connected()) {
         dbg("Reusing PHP proxy TLS");
         return true;
