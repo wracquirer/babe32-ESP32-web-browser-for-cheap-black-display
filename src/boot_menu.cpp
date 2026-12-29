@@ -242,7 +242,6 @@ void show_boot_menu() {
     }
 
     // Menu items
-    int y_pos = 80;
     for (int i = 0; i < s_menu_count; i++) {
         lv_obj_t *item = lv_label_create(s_content);
         lv_label_set_text(item, s_menu[i].label);
