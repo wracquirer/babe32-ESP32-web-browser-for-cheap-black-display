@@ -32,6 +32,9 @@ static void lvgl_flush_cb(lv_disp_drv_t *drv, const lv_area_t *area,
 void display_init() {
     pinMode(LCD_BL, OUTPUT);
     digitalWrite(LCD_BL, HIGH);
+    // Keep the onboard SD device deselected until its driver is enabled.
+    pinMode(9, OUTPUT);
+    digitalWrite(9, HIGH);
     tft.begin();
     tft.setRotation(1);
     tft.fillScreen(TFT_BLACK);
