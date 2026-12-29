@@ -1,14 +1,9 @@
 # Acquirer ST7789 / XPT2046 Port
 
-This branch is the hardware-port work area for the WR Acquirer ESP32-S3 N16R8 board.
+Target: WR Acquirer ESP32-S3 N16R8, ST7789 240x320 TFT, XPT2046 resistive touch and onboard microSD.
 
-## Target hardware
-- MCU: ESP32-S3, 16 MB flash, 8 MB PSRAM
-- LCD: ST7789, physical 240 x 320, used in landscape rotation by the existing working test sketch
-- Touch: XPT2046 resistive touch
-- Storage: onboard microSD slot
+## Confirmed pin map
 
-## Confirmed project pin map
 | Signal | GPIO |
 |---|---:|
 | Shared SPI SCK | 12 |
@@ -17,28 +12,34 @@ This branch is the hardware-port work area for the WR Acquirer ESP32-S3 N16R8 bo
 | ST7789 CS | 14 |
 | ST7789 DC | 8 |
 | ST7789 RST | 6 |
-| Backlight PWM | 15 |
+| Backlight | 15 |
 | XPT2046 CS | 10 |
 | XPT2046 IRQ | 5 |
-| SD CS | 9 |
+| microSD CS | 9 |
 
-The LCD, touch controller and SD card share the SPI bus. Each device must have its own chip-select, and inactive chip-selects must remain deasserted while another device is accessed.
+The LCD and XPT2046 use the shared SPI bus. SD is not enabled in this first port yet.
 
-## Porting notes
-The upstream Babe32 firmware is not directly flashable on this board. Its current display implementation is hard-wired to the JC3248W535C AXS15231B QSPI panel (320 x 480 portrait panel, rendered as 480 x 320 landscape), and its touch implementation reads the AXS15231B capacitive controller over I2C. Neither driver is compatible with this target.
+## Changes in this branch
 
-The browser logic (network fetch, HTML tokenizer, page renderer, URL/history handling and LVGL UI) should be retained. Only the board-specific display/touch layer and build target should be replaced initially.
+- Added PlatformIO environment: `acquirer_st7789_xpt2046`.
+- Replaced the original AXS15231B QSPI display path with TFT_eSPI/ST7789.
+- Configured landscape output at 320x240.
+- Replaced the AXS15231B I2C touch path with TFT_eSPI XPT2046 raw SPI polling.
+- Updated LVGL maximum resolution and adjusted the boot menu for the smaller display.
+- Removed the original battery-voltage UI because the old code sampled GPIO6, now used as ST7789 reset.
 
-## Required implementation sequence
-1. Replace the AXS15231B QSPI display driver with an ST7789 SPI driver using the pin map above.
-2. Replace the AXS15231B I2C touch reader with an XPT2046 SPI reader.
-3. Set LVGL logical resolution to 320 x 240 for landscape use (the physical panel is 240 x 320).
-4. Preserve the existing LVGL 8.3 API and PSRAM allocation strategy.
-5. Add the SD card as an optional storage/cache backend only after the display and touch port builds and passes a hardware smoke test.
-6. Build the new PlatformIO environment and verify the display test, touch calibration, Wi-Fi screen and first HTTP page before enabling optional image fetching.
+## Touch calibration
 
-## Important: touch calibration
-The XPT2046 raw-to-screen calibration values must be taken from this exact display/touch assembly. Do not assume generic min/max values. The current port should expose calibration constants in one place and document the calibration procedure.
+The current raw limits (250..3850) are provisional only. XPT2046 panels vary. The touch driver logs raw coordinates and mapped points over Serial for the first 12 presses. If orientation is wrong, adjust `TOUCH_SWAP_XY`, `TOUCH_INVERT_X`, and `TOUCH_INVERT_Y` in the target's build flags. For edge alignment, replace `TOUCH_RAW_X_MIN/MAX` and `TOUCH_RAW_Y_MIN/MAX` with measured values.
 
-## Status
-This branch records the target pinout and the safe porting plan. It is not yet a flashable port. Do not flash the upstream jc3248w535c environment to the Acquirer board.
+## Build
+
+```sh
+pio run -e acquirer_st7789_xpt2046
+```
+
+Do not upload the original `jc3248w535c` environment to the Acquirer board.
+
+## Validation status
+
+Source port is in progress and has not yet been built or tested on the physical board. The SD card, image cache and calibration workflow remain follow-up tasks. Do not treat this branch as a verified flash-ready release until the GitHub Actions build passes and the screen/touch smoke test succeeds on hardware.
